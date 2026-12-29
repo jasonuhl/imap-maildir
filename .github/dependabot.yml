@@ -1,0 +1,8 @@
+# Only for the actions used in the workflows. Vulnerable crates are reported by Dependabot alerts,
+# which are enabled in the repository's settings, and by cargo audit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
