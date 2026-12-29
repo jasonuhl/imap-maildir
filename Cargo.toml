@@ -1,0 +1,13 @@
+[package]
+name = "imap-maildir"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Downloads mail from an IMAP server to local Maildirs"
+license = "GPL-2.0-or-later"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "error-context", "help", "usage"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-native-certs = "0.8.5"
