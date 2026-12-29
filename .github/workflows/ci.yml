@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEV: >-
+        podman run --rm --userns keep-id:uid=1000,gid=1000
+        -v .:/src -v imap-maildir-cargo:/cargo imap-maildir-check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image with the tools
+        run: podman build -t imap-maildir-check --target check .
+      - name: Check formatting
+        run: $DEV cargo fmt --check
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: $DEV cargo clippy --all-targets --locked -- -D warnings
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: $DEV cargo build --release --locked
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: $DEV cargo test --locked
+      - name: End-to-end tests
+        if: ${{ !cancelled() }}
+        run: tests/e2e.sh
+  audit:
+    uses: ./.github/workflows/audit.yml
