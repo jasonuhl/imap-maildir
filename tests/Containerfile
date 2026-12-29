@@ -1,4 +1,7 @@
 FROM docker.io/library/debian:trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
     dovecot-imapd isync openssl ca-certificates python3 tini
+# Ubuntu 26.04 hosts have an AppArmor profile for /usr/bin/mbsync, which also applies in rootless
+# containers and denies access to our files in /tmp. It doesn't match a copy at another path.
+RUN cp /usr/bin/mbsync /usr/local/bin/mbsync
 ENTRYPOINT ["tini", "--"]
