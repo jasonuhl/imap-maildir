@@ -461,7 +461,7 @@ has /tmp/w/Entwürfe 3 || fail "checked too early"
 step "Reconnects after the server was down"
 sync_error() { grep -q "watching INBOX: .*Trying again" /tmp/log; }
 doveadm stop
-wait_for 10 sync_error
+wait_for 20 sync_error # Dovecot takes about 10 seconds to close idle connections.
 dovecot
 fill INBOX 1
 wait_for 30 has /tmp/w/INBOX $((COUNT + 5))
