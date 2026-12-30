@@ -53,6 +53,11 @@ struct Args {
     #[arg(long)]
     full: bool,
 
+    /// Don't flush anything to disk, which is faster. But after a power failure or system crash,
+    /// messages can be missing or damaged without any error, and --full may not repair them
+    #[arg(long)]
+    no_fsync: bool,
+
     /// Keep running, and download new messages in this folder as soon as they arrive. All other
     /// selected folders are checked regularly (repeatable)
     #[arg(long, value_name = "FOLDER", conflicts_with = "list")]
@@ -117,7 +122,7 @@ fn run() -> Result<()> {
         return Ok(());
     }
 
-    let _lock = lock_root(&args.root, &format!("{}@{}\n", args.user, args.host))?;
+    let _lock = lock_root(&args.root, &format!("{}@{}\n", args.user, args.host), !args.no_fsync)?;
     if args.watch.is_empty() {
         return sync_folders(client, &folders, None, &args, args.full, connect);
     }
@@ -186,7 +191,7 @@ fn select_folders(
 /// Makes sure that we are the only instance writing to this directory (until the returned file is
 /// closed), and that it is only ever used for one account. Otherwise, we could mistake one
 /// account's messages for another's, as their UIDs may coincide.
-fn lock_root(root: &Path, account: &str) -> Result<File> {
+fn lock_root(root: &Path, account: &str, fsync: bool) -> Result<File> {
     let path = root.join(".imap-maildir");
     let mut file =
         OpenOptions::new().read(true).append(true).create(true).open(&path).with_context(|| {
@@ -197,7 +202,9 @@ fn lock_root(root: &Path, account: &str) -> Result<File> {
     file.read_to_string(&mut owner)?;
     if owner.is_empty() {
         file.write_all(account.as_bytes())?;
-        file.sync_all()?;
+        if fsync {
+            file.sync_all()?;
+        }
     } else if owner != account {
         bail!("{} is already used for the account {}", root.display(), owner.trim_end());
     }
@@ -217,7 +224,7 @@ fn sync_folder(
     full: bool,
 ) -> Result<()> {
     let maildir_path = args.root.join(path);
-    let maildir = Maildir::open(&args.root, maildir_path.clone(), name)?;
+    let maildir = Maildir::open(&args.root, maildir_path.clone(), name, !args.no_fsync)?;
     let state_file = match &args.mbsync_state {
         Some(pattern) => pattern.replace('%', &path.to_string_lossy().replace('/', "!")).into(),
         None => maildir_path.join(".mbsyncstate"),

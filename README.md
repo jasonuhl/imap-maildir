@@ -22,6 +22,12 @@ By default, all folders are downloaded. To choose:
 
 `*` matches anything, and `%` anything within one level of the hierarchy. Patterns are matched by the server against its own folder names, which are the ones on the left in the output of `--list`.
 
+## Faster downloads without flushing to disk
+
+By default, every message is flushed to disk (`fsync`) before it counts as downloaded, which can take most of the time on slow disks. `--no-fsync` turns off all flushing, and leaves it to the operating system to write everything to disk later. This is safe as long as you don't have a system crash before the data has been written.
+
+This option is best suited to a large first download.
+
 ## Downloading new mail immediately
 
 With `--watch`, the program keeps running, uses IMAP IDLE, and downloads new mail in a folder as soon as it arrives:

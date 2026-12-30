@@ -43,6 +43,8 @@ pub struct Maildir {
     root: PathBuf,
     /// The part of the file names that says which IMAP folder a message came from.
     folder_mark: String,
+    /// Whether to flush what we write to disk.
+    fsync: bool,
     /// The last result of `accept_unmarked`, and the UIDVALIDITY it is for.
     accept_unmarked: Cell<Option<(u32, bool)>>,
 }
@@ -62,7 +64,7 @@ impl Drop for TmpMessage {
 impl Maildir {
     /// Opens the Maildir at `path`, which is inside `root`, for the IMAP folder with this name.
     /// Creates it if necessary.
-    pub fn open(root: &Path, path: PathBuf, folder_name: &str) -> Result<Maildir> {
+    pub fn open(root: &Path, path: PathBuf, folder_name: &str, fsync: bool) -> Result<Maildir> {
         for subdir in ["tmp", "new", "cur"] {
             let dir = path.join(subdir);
             DirBuilder::new()
@@ -75,6 +77,7 @@ impl Maildir {
             path,
             root: root.to_owned(),
             folder_mark: folder_mark(folder_name),
+            fsync,
             accept_unmarked: Cell::new(None),
         })
     }
@@ -177,7 +180,9 @@ impl Maildir {
         let write = || {
             let mut file = File::create(&tmp)?;
             writeln!(file, "{} {}", verified.uid_validity, verified.uid)?;
-            file.sync_all()?;
+            if self.fsync {
+                file.sync_all()?;
+            }
             // If a power failure undoes this, we just have the previous state again.
             fs::rename(&tmp, &path)
         };
@@ -197,7 +202,10 @@ impl Maildir {
         let tmp = TmpMessage { path, name };
         let mut writer = BufWriter::new(file);
         copy_with_unix_newlines(message, &mut writer)?;
-        writer.into_inner()?.sync_all()?;
+        let file = writer.into_inner()?;
+        if self.fsync {
+            file.sync_all()?;
+        }
         Ok(tmp)
     }
 
@@ -226,6 +234,9 @@ impl Maildir {
     /// Makes sure that all delivered messages will still be there after a power failure, by
     /// flushing the directories they are in, up to and including `root`.
     pub fn sync(&self, root: &Path) -> Result<()> {
+        if !self.fsync {
+            return Ok(());
+        }
         let parents = self.path.ancestors().take_while(|dir| dir.starts_with(root));
         for dir in [self.path.join("new"), self.path.join("cur")]
             .iter()

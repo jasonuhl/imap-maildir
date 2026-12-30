@@ -102,6 +102,17 @@ for path in glob.glob("/tmp/a/INBOX/???/*"):
     assert os.stat(path).st_mode & 0o777 == 0o600
 EOF
 
+step "--no-fsync downloads the same"
+contents() { (cd "$1" && find . -path '*/[cn][ue][rw]/*' -type f -exec md5sum {} + | cut -d' ' -f1 | sort); }
+mkdir /tmp/n
+sync_to /tmp/n --no-fsync
+cmp <(contents /tmp/a) <(contents /tmp/n) || fail "contents differ"
+cmp /tmp/a/INBOX/.imap-maildir-verified /tmp/n/INBOX/.imap-maildir-verified || fail "not verified"
+sync_to /tmp/n
+expect_downloads
+sync_to /tmp/n --no-fsync --full
+expect_downloads
+
 step "Incremental download: nothing to do, new mail, local loss, local flag change"
 find /tmp/a -type f | sort >/tmp/before
 sync_to /tmp/a
